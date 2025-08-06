@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub-Powered OpenAI Chatbot</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .chat-container {
+            scrollbar-width: thin;
+            scrollbar-color: #4B5563 #1F2937;
+        }
+        .chat-container::-webkit-scrollbar {
+            width: 6px;
+        }
+        .chat-container::-webkit-scrollbar-track {
+            background: #1F2937;
+        }
+        .chat-container::-webkit-scrollbar-thumb {
+            background-color: #4B5563;
+            border-radius: 3px;
+        }
+        .typing-indicator::after {
+            content: "...";
+            animation: typing 1.5s infinite;
+        }
+        @keyframes typing {
+            0% { content: "."; }
+            33% { content: ".."; }
+            66% { content: "..."; }
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-200 min-h-screen flex flex-col">
+    <!-- Auth Modal -->
+    <div id="authModal" class="fixed inset-0 flex items-center justify-center bg-black bg-opacity-75 z-50">
+        <div class="bg-gray-800 rounded-lg p-6 w-96">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl font-bold">Chatbot Access</h2>
+                <img src="https://placehold.co/40x40" alt="Shield icon with blue gradient background and white lock symbol" class="h-10">
+            </div>
+            <div id="authError" class="text-red-400 mb-3 hidden">Invalid password</div>
+            <input type="password" id="passwordInput" 
+                   class="w-full px-4 py-2 rounded bg-gray-700 border border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 mb-3" 
+                   placeholder="Enter access password">
+            <div class="flex justify-between items-center">
+                <label class="inline-flex items-center">
+                    <input type="checkbox" id="rememberCheck" class="rounded bg-gray-700 border-gray-600 text-blue-500">
+                    <span class="ml-2 text-sm">Remember me</span>
+                </label>
+                <button id="authSubmit" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded transition">
+                    Continue →
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chat Interface -->
+    <div class="container mx-auto px-4 py-6 flex flex-col flex-grow max-w-4xl hidden" id="chatInterface">
+        <!-- Header -->
+        <header class="flex items-center justify-between mb-6">
+            <div class="flex items-center">
+                <img src="https://placehold.co/50x50" alt="OpenAI-style logo with minimalist design in white and green colors" class="h-12 w-12 mr-3">
+                <h1 class="text-2xl font-bold">GitHub AI</h1>
+            </div>
+            <div>
+                <button id="settingsBtn" class="p-2 text-gray-400 hover:text-white">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                </button>
+                <button id="logoutBtn" class="p-2 text-gray-400 hover:text-white ml-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- Chat Container -->
+        <div id="chatContainer" class="flex-grow overflow-auto chat-container mb-6 p-4 bg-gray-800 rounded-lg">
+            <div class="chat-message bot-message mb-4">
+                <div class="flex items-start">
+                    <div class="flex-shrink-0">
+                        <img src="https://placehold.co/40x40" alt="AI chatbot avatar with circular gradient background" class="h-10 w-10 rounded-full">
+                    </div>
+                    <div class="ml-3">
+                        <div class="text-xs font-semibold text-gray-400 mb-1">GitHub AI</div>
+                        <div class="bg-gray-700 px-4 py-2 rounded-lg rounded-tl-none inline-block max-w-4xl">
+                            <p>Hello! I'm a chatbot with responses stored in a GitHub repository. What would you like to know?</p>
+                            <p class="mt-2 text-sm text-gray-400">ℹ️ Try asking: What is this system? How does it work?</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Input Area -->
+        <div class="bg-gray-800 p-4 rounded-lg">
+            <form id="chatForm" class="flex">
+                <input type="text" id="userInput" 
+                       class="flex-grow px-4 py-2 rounded-l bg-gray-700 border border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500" 
+                       placeholder="Message GitHub AI..." autocomplete="off">
+                <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-r transition flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clip-rule="evenodd" />
+                    </svg>
+                </button>
+            </form>
+            <div class="text-xs text-gray-500 mt-2 flex justify-between">
+                <span>GitHub API: <span id="apiStatus" class="text-green-400">Ready</span></span>
+                <span class="cursor-pointer hover:text-gray-300" id="changeRepoBtn">Change repo settings</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Repo Settings Modal -->
+    <div id="repoModal" class="fixed inset-0 flex items-center justify-center bg-black bg-opacity-75 z-50 hidden">
+        <div class="bg-gray-800 rounded-lg p-6 w-96">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl font-bold">GitHub Repository Settings</h2>
+                <button id="closeRepoModal" class="text-gray-400 hover:text-white">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="mb-4">
+                <label class="block text-sm font-medium mb-1" for="repoOwner">Owner/Organization</label>
+                <input type="text" id="repoOwner" class="w-full px-4 py-2 rounded bg-gray-700 border border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="github-username">
+            </div>
+            <div class="mb-4">
+                <label class="block text-sm font-medium mb-1" for="repoName">Repository Name</label>
+                <input type="text" id="repoName" class="w-full px-4 py-2 rounded bg-gray-700 border border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="repo-name">
+            </div>
+            <div class="mb-4">
+                <label class="block text-sm font-medium mb-1" for="repoPath">Path to responses (e.g., responses/)</label>
+                <input type="text" id="repoPath" class="w-full px-4 py-2 rounded bg-gray-700 border border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="path/">
+            </div>
+            <div class="mt-6 flex justify-end">
+                <button id="saveRepoSettings" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded transition">
+                    Save Settings
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // App Configuration
+        const APP_PASSWORD = "openai123"; // Set the password to openai123
+        const DEFAULT_REPO_OWNER = "openai";
+        const DEFAULT_REPO_NAME = "openai-quickstart-chat";
+        const DEFAULT_REPO_PATH = "responses/";
+        
+        // DOM Elements
+        const authModal = document.getElementById('authModal');
+        const chatInterface = document.getElementById('chatInterface');
+        const passwordInput = document.getElementById('passwordInput');
+        const rememberCheck = document.getElementById('rememberCheck');
+        const authSubmit = document.getElementById('authSubmit');
+        const authError = document.getElementById('authError');
+        const logoutBtn = document.getElementById('logoutBtn');
+        const chatForm = document.getElementById('chatForm');
+        const userInput = document.getElementById('userInput');
+        const chatContainer = document.getElementById('chatContainer');
+        const repoModal = document.getElementById('repoModal');
+        const changeRepoBtn = document.getElementById('changeRepoBtn');
+        const closeRepoModal = document.getElementById('closeRepoModal');
+        const saveRepoSettings = document.getElementById('saveRepoSettings');
+        const repoOwner = document.getElementById('repoOwner');
+        const repoName = document.getElementById('repoName');
+        const repoPath = document.getElementById('repoPath');
+        const apiStatus = document.getElementById('apiStatus');
+
+        // Check authentication on load
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedPassword = localStorage.getItem('chatbotPassword');
+            const savedRepoSettings = localStorage.getItem('repoSettings');
+            
+            if (savedPassword) {
+                passwordInput.value = savedPassword;
+                rememberCheck.checked = true;
+            }
+            
+            if (savedRepoSettings) {
+                const settings = JSON.parse(savedRepoSettings);
+                repoOwner.value = settings.owner || DEFAULT_REPO_OWNER;
+                repoName.value = settings.name || DEFAULT_REPO_NAME;
+                repoPath.value = settings.path || DEFAULT_REPO_PATH;
+            } else {
+                repoOwner.value = DEFAULT_REPO_OWNER;
+                repoName.value = DEFAULT_REPO_NAME;
+                repoPath.value = DEFAULT_REPO_PATH;
+            }
+        });
+
+        // Authentication
+        authSubmit.addEventListener('click', authenticate);
+        passwordInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') authenticate();
+        });
+
+        function authenticate() {
+            if (passwordInput.value === APP_PASSWORD) {
+                if (rememberCheck.checked) {
+                    localStorage.setItem('chatbotPassword', passwordInput.value);
+                } else {
+                    localStorage.removeItem('chatbotPassword');
+                }
+                authModal.classList.add('hidden');
+                chatInterface.classList.remove('hidden');
+                loadRepoSettings();
+            } else {
+                authError.classList.remove('hidden');
+                passwordInput.classList.add('border-red-500');
+                setTimeout(() => {
+                    passwordInput.classList.remove('border-red-500');
+                }, 2000);
+            }
+        }
+
+        // Logout
+        logoutBtn.addEventListener('click', () => {
+            localStorage.removeItem('chatbotPassword');
+            location.reload();
+        });
+
+        // Repo Settings
+        changeRepoBtn.addEventListener('click', () => {
+            repoModal.classList.remove('hidden');
+        });
+
+        closeRepoModal.addEventListener('click', () => {
+            repoModal.classList.add('hidden');
+        });
+
+        saveRepoSettings.addEventListener('click', () => {
+            const settings = {
+                owner: repoOwner.value.trim(),
+                name: repoName.value.trim(),
+                path: repoPath.value.trim()
+            };
+            localStorage.setItem('repoSettings', JSON.stringify(settings));
+            repoModal.classList.add('hidden');
+            addMessage('system', 'Repository settings updated. You can now ask new questions to fetch responses from the updated repository.');
+        });
+
+        function loadRepoSettings() {
+            const savedSettings = localStorage.getItem('repoSettings');
+            if (savedSettings) {
+                const settings = JSON.parse(savedSettings);
+                repoOwner.value = settings.owner;
+                repoName.value = settings.name;
+                repoPath.value = settings.path;
+            }
+        }
+
+        // Chat Functionality
+        chatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const message = userInput.value.trim();
+            if (!message) return;
+
+            addMessage('user', message);
+            userInput.value = '';
+            userInput.focus();
+
+            // Show typing indicator
+            const typingId = addMessage('bot', '<span class="typing-indicator"></span>', true);
+
+            try {
+                const settings = {
+                    owner: repoOwner.value.trim() || DEFAULT_REPO_OWNER,
+                    name: repoName.value.trim() || DEFAULT_REPO_NAME,
+                    path: repoPath.value.trim() || DEFAULT_REPO_PATH
+                };
+
+                const response = await fetchGitHubResponse(settings, message);
+                
+                // Remove typing indicator and show actual response
+                updateMessage(typingId, response);
+                apiStatus.textContent = 'Success';
+                apiStatus.className = 'text-green-400';
+            } catch (error) {
+                console.error('Error:', error);
+                updateMessage(typingId, `
+                    <p>Sorry, I couldn't retrieve a response from GitHub.</p>
+                    <p class="mt-2 text-sm text-red-400">Error: ${error.message || 'Unknown error'}</p>
+                `);
+                apiStatus.textContent = 'Error';
+                apiStatus.className = 'text-red-400';
+            }
+        });
+
+        async function fetchGitHubResponse(settings, message) {
+            const query = message.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+            const url = `https://api.github.com/repos/${settings.owner}/${settings.name}/contents/${settings.path}${query}.md`;
+            
+            try {
+                const response = await fetch(url);
+                if (!response.ok) {
+                    throw new Error('Response not found in repository');
+                }
+                
+                const data = await response.json();
+                const markdown = atob(data.content);
+                return markdownToHtml(markdown);
+            } catch (error) {
+                throw error;
+            }
+        }
+
+        function markdownToHtml(markdown) {
+            // Simple markdown to HTML conversion
+            return markdown
+                .replace(/^# (.*$)/gm, '<h1 class="text-xl font-bold mb-2">$1</h1>')
+                .replace(/^## (.*$)/gm, '<h2 class="text-lg font-bold mb-2 mt-4">$1</h2>')
+                .replace(/^### (.*$)/gm, '<h3 class="font-bold mb-2 mt-3">$1</h3>')
+                .replace(/\*\
